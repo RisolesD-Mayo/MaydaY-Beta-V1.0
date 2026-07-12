@@ -36,6 +36,21 @@ export class InputComponent {
 
   /** @type {import("../common/index").Direction | undefined} */
   get directionKeyPressed() {
+    // cek kombinasi diagonal dulu (2 tombol bareng)
+    if (this._up && this._left) {
+      return DIRECTION.UP_LEFT;
+    }
+    if (this._up && this._right) {
+      return DIRECTION.UP_RIGHT;
+    }
+    if (this._down && this._left) {
+      return DIRECTION.DOWN_LEFT;
+    }
+    if (this._down && this._right) {
+      return DIRECTION.DOWN_RIGHT;
+    }
+
+    // baru cek arah tunggal
     if (this._left) {
       return DIRECTION.LEFT;
     }

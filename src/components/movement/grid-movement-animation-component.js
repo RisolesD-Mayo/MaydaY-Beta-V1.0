@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GridMovementComponent } from './grid-movement-component.js';
+import { getAnimationDirection } from './grid-utils.js';
 
 /**
  * @typedef IdleFrameConfig
@@ -69,14 +70,17 @@ export class GridMovementAnimationComponent {
       return;
     }
 
+    // arah asli bisa 8 arah (termasuk diagonal), tapi config animasi cuma
+    // punya 4 arah. Translate dulu sebelum dipakai buat lookup config.
+    const animationDirection = getAnimationDirection(this.#gridMovementComponent.direction);
+
     if (this.#gridMovementComponent.isMoving) {
       // check to see if we need to play an animation
       if (
         !this.#phaserGameObject.anims.isPlaying ||
-        this.#phaserGameObject.anims.currentAnim?.key !==
-          this.#movementAnimationConfig[this.#gridMovementComponent.direction]
+        this.#phaserGameObject.anims.currentAnim?.key !== this.#movementAnimationConfig[animationDirection]
       ) {
-        this.#phaserGameObject.play(this.#movementAnimationConfig[this.#gridMovementComponent.direction]);
+        this.#phaserGameObject.play(this.#movementAnimationConfig[animationDirection]);
       }
       return;
     }
@@ -87,11 +91,8 @@ export class GridMovementAnimationComponent {
     }
 
     // update idle frame if needed
-    if (
-      this.#phaserGameObject.frame.name.toString() !==
-      this.#idleFrameConfig[this.#gridMovementComponent.direction].toString()
-    ) {
-      this.#phaserGameObject.setFrame(this.#idleFrameConfig[this.#gridMovementComponent.direction]);
+    if (this.#phaserGameObject.frame.name.toString() !== this.#idleFrameConfig[animationDirection].toString()) {
+      this.#phaserGameObject.setFrame(this.#idleFrameConfig[animationDirection]);
     }
   }
 }

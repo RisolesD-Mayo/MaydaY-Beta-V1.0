@@ -4,6 +4,8 @@ import { EventBusComponent } from './components/events/event-bus-component.js';
 import { KeyboardInputComponent } from './components/input/keyboard-input-component.js';
 import { GridMovementAnimationComponent } from './components/movement/grid-movement-animation-component.js';
 import { GRID_MOVEMENT_EVENTS, GridMovementComponent } from './components/movement/grid-movement-component.js';
+import { TouchJoystickInputComponent } from './components/input/touch-joystick-input-componen.js';
+import { MultiInputComponent } from './components/input/multi-input-component.js';
 
 const SCALE_FACTOR = 2;
 
@@ -19,22 +21,64 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     const mainBg = this.add.image(0, 0, 'background').setOrigin(0).setScale(2);
+
+    // Untuk debug
+    console.log('bg size:', mainBg.width, mainBg.height);
+    console.log('canvas size:', this.scale.width, this.scale.height);
+
+    const mapWidth = mainBg.width * SCALE_FACTOR;
+    const mapHeight = mainBg.height * SCALE_FACTOR;
+
+    const gridTileSize = 32;
+
+    // pilih posisi spawn dalam satuan "tile", lalu kali gridTileSize
+    const spawnTileX = 2;
+    const spawnTileY = 2;
+
     const player = this.add
-      .sprite(220 * SCALE_FACTOR, 220 * SCALE_FACTOR, 'characters', 55)
+      .sprite(spawnTileX * gridTileSize, spawnTileY * gridTileSize, 'characters', 55)
       .setOrigin(0)
-      .setScale(SCALE_FACTOR)
+      .setScale(2)
       .setName('player')
       .play('walk_down');
-    this.cameras.main.setBounds(0, 0, this.scale.width * SCALE_FACTOR, this.scale.height * SCALE_FACTOR);
+
+    player.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+
+    console.log('player size:', player.width, player.height);
+    console.log('player displaySize:', player.displayWidth, player.displayHeight);
+
+    this.cameras.main.setBounds(0, 0, mapWidth, mapHeight);
+
     this.cameras.main.startFollow(player);
+    this.cameras.main.roundPixels = true;
+
     const playerEventBusComponent = new EventBusComponent();
+    
     const keyboardInputComponent = new KeyboardInputComponent(this);
+
+    const touchInputComponent = new TouchJoystickInputComponent(this);
+
+    const combineInputComponent = new MultiInputComponent([
+      keyboardInputComponent,
+      touchInputComponent,
+    ]);
+
     const gridMovementComponent = new GridMovementComponent({
-      inputComponent: keyboardInputComponent,
+      inputComponent: combineInputComponent,
       currentDirection: DIRECTION.DOWN,
       phaserGameObject: player,
-      gridTileSize: 32,
+      gridTileSize,
       eventBusComponent: playerEventBusComponent,
+      isPositionValid: (pos) => {
+        const spriteWidth = player.displayWidth;
+        const spriteHeight = player.displayHeight;
+        return (
+          pos.x >= 0 &&
+          pos.y >= 0 &&
+          pos.x + spriteWidth <= mapWidth &&
+          pos.y + spriteHeight <= mapHeight
+        );
+      },
     });
     new GridMovementAnimationComponent({
       gridMovementComponent,

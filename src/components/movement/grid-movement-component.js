@@ -41,6 +41,10 @@ export class GridMovementComponent {
   #previousTargetPosition;
   /** @type {number} */
   #gridTileSize;
+  /**@type {(position: import('../common/index.js').Coordinate) => boolean} */
+  #isPositionValid
+  /**@type {import('../common/index.js').Direction | undefined} */
+  #bufferedDirection
 
   /**
    * @param {GridMovementComponentConfig} config
@@ -71,6 +75,9 @@ export class GridMovementComponent {
       },
       this
     );
+
+    this.#gridTileSize = config.gridTileSize;
+    this.#isPositionValid = config.isPositionValid ?? (() => true);
   }
 
   /** @type {boolean} */
@@ -87,33 +94,47 @@ export class GridMovementComponent {
    * @returns {void}
    */
   update() {
-    if (this.isMoving) {
-      return;
-    }
 
     const directionKeyPressed = this.#inputComponent.directionKeyPressed;
     if (directionKeyPressed === undefined) {
-      if (this.#startedMoving) {
+      this.#bufferedDirection = undefined;
+      if (this.#startedMoving && !this.#isMoving) {
         // fire event so we can stop animations since there is no input
         this.#eventBusComponent.emit(GRID_MOVEMENT_EVENTS.INPUT_STOPPED, this.#direction);
         this.#startedMoving = false;
       }
       return;
     }
-    const changedDirection = this.#direction !== this.#inputComponent.directionKeyPressed;
-    this.#direction = directionKeyPressed;
+
+    if (this.isMoving) {
+      this.#bufferedDirection = directionKeyPressed;
+      return;
+    }
+
+    const directionToUse = this.#bufferedDirection ?? directionKeyPressed;
+    this.#bufferedDirection = undefined;
+
+    const changedDirection = this.#direction !== directionToUse;
+    this.#direction = directionToUse;
 
     if (changedDirection) {
       this.#eventBusComponent.emit(GRID_MOVEMENT_EVENTS.CHANGED_DIRECTION, this.#direction);
     }
 
-    this.#isMoving = true;
-    this.#startedMoving = true;
     const updatedPosition = getTargetPositionFromGameObjectPositionAndDirection(
       this.#targetPosition,
       this.#direction,
       this.#gridTileSize
     );
+    
+    if (!this.#isPositionValid(updatedPosition)) {
+      this.#isMoving = false;
+      return;
+    }
+
+    this.#isMoving = true;
+    this.#startedMoving = true;
+
     this.#previousTargetPosition = { ...this.#targetPosition };
     this.#targetPosition.x = updatedPosition.x;
     this.#targetPosition.y = updatedPosition.y;
@@ -121,7 +142,7 @@ export class GridMovementComponent {
     this.#eventBusComponent.emit(GRID_MOVEMENT_EVENTS.GRID_MOVEMENT_STARTED, this.#direction);
     this.#phaserGameObject.scene.add.tween({
       delay: 0,
-      duration: 300,
+      duration: 150,
       y: {
         from: this.#phaserGameObject.y,
         start: this.#phaserGameObject.y,
